@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ru" class=" llkidzaxp idc0_350"><head>
+<meta http-equiv="content-type" content="text/html; charset=UTF-8">
+<meta charset="utf-8">
+<title>Фастфуд-кухня — демонстрация паттернов проектирования</title>
+<style>
+    :root {
+        color-scheme: light dark;
+        --bg: #0f1220;
+        --panel: #171b2e;
+        --panel-2: #1e2338;
+        --border: #2a3050;
+        --text: #e7e9f5;
+        --muted: #9aa3c7;
+        --accent: #6ea8fe;
+        --ok: #3ecf8e;
+        --bad: #ff6b6b;
+        --pre: #f2c14e;
+    }
+    * { box-sizing: border-box; }
+    body {
+        margin: 0;
+        font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+        background: linear-gradient(180deg, var(--bg), #0b0e19);
+        color: var(--text);
+        padding: 32px 20px 64px;
+    }
+    .wrap { max-width: 1080px; margin: 0 auto; }
+    h1 { font-size: 1.8rem; margin-bottom: 4px; }
+    p.lead { color: var(--muted); margin-top: 0; }
+    .legend {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 18px 22px;
+        margin: 24px 0;
+    }
+    .legend h2 { margin-top: 0; font-size: 1.1rem; }
+    .legend ol { margin: 0; padding-left: 20px; color: var(--muted); }
+    .legend li { margin-bottom: 6px; }
+    .legend code { color: var(--accent); }
+    .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+        gap: 18px;
+        margin: 28px 0;
+    }
+    .card {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 18px 20px;
+        display: flex;
+        flex-direction: column;
+    }
+    .card h3 { margin: 0 0 6px; font-size: 1.05rem; }
+    .card .note { color: var(--muted); font-size: 0.85rem; margin-bottom: 12px; }
+    .badge {
+        display: inline-block;
+        align-self: flex-start;
+        font-size: 0.75rem;
+        font-weight: 600;
+        padding: 3px 10px;
+        border-radius: 999px;
+        margin-bottom: 12px;
+    }
+    .badge.ok { background: rgba(62, 207, 142, 0.15); color: var(--ok); }
+    .badge.bad { background: rgba(255, 107, 107, 0.15); color: var(--bad); }
+    .ingredients { list-style: none; margin: 0 0 12px; padding: 0; font-size: 0.9rem; }
+    .ingredients li {
+        display: flex;
+        justify-content: space-between;
+        padding: 4px 0;
+        border-bottom: 1px dashed var(--border);
+        color: var(--muted);
+    }
+    .totals { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border); font-size: 0.9rem; }
+    .totals .total { font-weight: 700; color: var(--text); font-size: 1.05rem; }
+    .log {
+        background: var(--panel-2);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 18px 22px;
+        margin: 28px 0;
+        font-family: "Cascadia Code", Consolas, monospace;
+        font-size: 0.85rem;
+    }
+    .log h2 { font-family: -apple-system, Segoe UI, Roboto, sans-serif; font-size: 1.1rem; margin-top: 0; }
+    .log .entry { padding: 3px 0; }
+    .log .pre { color: var(--pre); }
+    .log .post { color: var(--ok); }
+    .log .disposed { color: var(--bad); }
+    footer { color: var(--muted); font-size: 0.8rem; margin-top: 40px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+    <h1>🍔 Фастфуд-кухня: демонстрация паттернов проектирования</h1>
+    <p class="lead">Каждый заказ ниже проходит один и тот же конвейер: 
+Абстрактная фабрика → Итератор рецепта → Фабричный метод готовки → 
+Прокси с событиями. Пицца добавлена в конвейер через Адаптер.</p>
+
+    <div class="legend">
+        <h2>Где какой паттерн</h2>
+        <ol>
+            <li><b>Абстрактная фабрика</b> — <code>App\Factory\ProductFactoryInterface</code> и её реализации создают семейство "продукт-прототип + рецепт" для бургера, сэндвича и хот-дога.</li>
+            <li><b>Итератор</b> — <code>App\Recipe\RecipeInterface</code> (расширяет <code>Iterator</code>); <code>AbstractCookingProcess::applyRecipe()</code> обходит его в <code>foreach</code>, добавляя ингредиенты как по стандартному рецепту, так и по рецепту, собранному по пожеланию клиента (<code>CustomRecipe</code>).</li>
+            <li><b>Фабричный метод</b> — <code>App\Cooking\AbstractCookingProcess::cook()</code> задаёт неизменный порядок готовки, а метод <code>createUtensil()</code> в наследниках подставляет нужный инвентарь (гриль/тостер/пароварка/печь).</li>
+            <li><b>Прокси</b> — <code>App\Proxy\CookingProcessProxy</code>
+ оборачивает реальный процесс готовки, рассылает пре- и пост-события и 
+утилизирует продукт, если он не прошёл проверку на соответствие 
+стандарту.</li>
+            <li><b>Адаптер</b> — <code>App\Adapter\PizzaFactoryAdapter</code> приводит несовместимый <code>LegacyPizzaVendor</code> к <code>ProductFactoryInterface</code>, позволяя пицце использовать тот же конвейер.</li>
+            <li><b>DI</b> — <code>App\DI\Container</code> самостоятельно связывает зависимости через Reflection; <code>App\DI\ContainerFactory</code> — единственное место с ручной сборкой (композиционный корень).</li>
+        </ol>
+    </div>
+
+    <div class="grid">
+                    <div class="card">
+            <h3>Бургер по стандартному рецепту</h3>
+            <div class="note">Абстрактная фабрика создаёт продукт и рецепт, Итератор наполняет бургер по рецепту.</div>
+            <span class="badge ok">
+                Стандарт пройден ✓            </span>
+            <ul class="ingredients">
+                                    <li><span>Салат</span><span>15,00 ₽</span></li>
+                                    <li><span>Лук</span><span>10,00 ₽</span></li>
+                                    <li><span>Сыр</span><span>25,00 ₽</span></li>
+                                    <li><span>Соус</span><span>8,00 ₽</span></li>
+                            </ul>
+            <div class="totals">
+                <div>База «Бургер»: 80,00 ₽</div>
+                <div class="total">Итого: 138,00 ₽</div>
+            </div>
+        </div>
+                    <div class="card">
+            <h3>Сэндвич по стандартному рецепту</h3>
+            <div class="note">Тот же конвейер, другая фабрика и другой инвентарь (тостер вместо гриля) — за счёт Фабричного метода.</div>
+            <span class="badge ok">
+                Стандарт пройден ✓            </span>
+            <ul class="ingredients">
+                                    <li><span>Помидор</span><span>18,00 ₽</span></li>
+                                    <li><span>Салат</span><span>15,00 ₽</span></li>
+                                    <li><span>Сыр</span><span>25,00 ₽</span></li>
+                                    <li><span>Маринованный огурец</span><span>14,00 ₽</span></li>
+                            </ul>
+            <div class="totals">
+                <div>База «Сэндвич»: 60,00 ₽</div>
+                <div class="total">Итого: 132,00 ₽</div>
+            </div>
+        </div>
+                    <div class="card">
+            <h3>Хот-дог с пожеланием клиента: доп. перец</h3>
+            <div class="note">Итератор обходит не стандартный рецепт, а 
+рецепт, собранный по пожеланию клиента (стандарт + перец). Прокси 
+признаёт продукт годным — все обязательные ингредиенты на месте.</div>
+            <span class="badge ok">
+                Стандарт пройден ✓            </span>
+            <ul class="ingredients">
+                                    <li><span>Лук</span><span>10,00 ₽</span></li>
+                                    <li><span>Соус</span><span>8,00 ₽</span></li>
+                                    <li><span>Маринованный огурец</span><span>14,00 ₽</span></li>
+                                    <li><span>Перец</span><span>12,00 ₽</span></li>
+                            </ul>
+            <div class="totals">
+                <div>База «Хот-дог»: 55,00 ₽</div>
+                <div class="total">Итого: 99,00 ₽</div>
+            </div>
+        </div>
+                    <div class="card">
+            <h3>Хот-дог с пожеланием клиента: без стандартных добавок</h3>
+            <div class="note">Клиент попросил только огурец, без лука и 
+соуса. Прокси сверяет результат с эталонным рецептом фабрики и по 
+пост-событию утилизирует несоответствующий стандарту продукт.</div>
+            <span class="badge bad">
+                Утилизировано ♻            </span>
+            <ul class="ingredients">
+                                    <li><span>Маринованный огурец</span><span>14,00 ₽</span></li>
+                            </ul>
+            <div class="totals">
+                <div>База «Хот-дог»: 55,00 ₽</div>
+                <div class="total">Итого: 69,00 ₽</div>
+            </div>
+        </div>
+                    <div class="card">
+            <h3>Пицца через Адаптер</h3>
+            <div class="note">PizzaFactoryAdapter приводит несовместимый
+ LegacyPizzaVendor к ProductFactoryInterface — пицца готовится тем же 
+конвейером (Итератор, Прокси, события) без единой правки существующего 
+кода.</div>
+            <span class="badge ok">
+                Стандарт пройден ✓            </span>
+            <ul class="ingredients">
+                                    <li><span>Моцарелла</span><span>30,00 ₽</span></li>
+                                    <li><span>Грибы</span><span>20,00 ₽</span></li>
+                                    <li><span>Помидор</span><span>18,00 ₽</span></li>
+                            </ul>
+            <div class="totals">
+                <div>База «Пицца от стороннего вендора»: 150,00 ₽</div>
+                <div class="total">Итого: 218,00 ₽</div>
+            </div>
+        </div>
+        </div>
+
+    <div class="log">
+        <h2>Журнал событий Прокси</h2>
+                    <div class="entry pre">PRE — начинаем готовить «Бургер» (рецепт: «Стандартный бургер»)</div>
+                    <div class="entry post">POST — «Бургер» готово: контроль пройден</div>
+                    <div class="entry pre">PRE — начинаем готовить «Сэндвич» (рецепт: «Стандартный сэндвич»)</div>
+                    <div class="entry post">POST — «Сэндвич» готово: контроль пройден</div>
+                    <div class="entry pre">PRE — начинаем готовить «Хот-дог» (рецепт: «Хот-дог + доп. перец»)</div>
+                    <div class="entry post">POST — «Хот-дог» готово: контроль пройден</div>
+                    <div class="entry pre">PRE — начинаем готовить «Хот-дог» (рецепт: «Хот-дог только с огурцом»)</div>
+                    <div class="entry disposed">POST — «Хот-дог» не соответствует стандарту — утилизировано ♻</div>
+                    <div class="entry post">POST — «Хот-дог» готово: контроль НЕ пройден</div>
+                    <div class="entry pre">PRE — начинаем готовить «Пицца от стороннего вендора» (рецепт: «Стандартная пицца»)</div>
+                    <div class="entry post">POST — «Пицца от стороннего вендора» готово: контроль пройден</div>
+            </div>
+
+    <footer>Learn PHP — Design Patterns · демонстрационная кухня фастфуд-ресторана</footer>
+</div>
+
+
+</body></html>
